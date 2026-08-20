@@ -1,0 +1,25 @@
+
+======================================================================
+GRAPH-BASED ANOMALY DETECTION: ELLIPTIC BITCOIN DATASET
+======================================================================
+
+[1/7] Loading Data...
+✓ Elliptic dataset already downloaded
+✓ Loaded 203769 labeled nodes
+✓ Loaded 203769 total nodes (165 features)
+✓ Loaded 234356 edges
+  - Illicit nodes: 4545
+  - Licit nodes: 42019
+  - Unlabeled nodes: 157205
+
+[2/7] Building Graph...
+✓ Built graph: 407540 nodes, 234356 edges
+Traceback (most recent call last):
+  File "/Users/kavyasriyakkala/Desktop/GraphBasedSocial:ReferralNetworkRiskAnalysis/eval.py", line 267, in <module>
+    metrics = run_full_evaluation()
+  File "/Users/kavyasriyakkala/Desktop/GraphBasedSocial:ReferralNetworkRiskAnalysis/eval.py", line 55, in run_full_evaluation
+    G_labeled = get_labeled_subgraph(G_full)
+  File "/Users/kavyasriyakkala/Desktop/GraphBasedSocial:ReferralNetworkRiskAnalysis/data_loader.py", line 133, in get_labeled_subgraph
+    labeled_nodes = [n for n in G.nodes() if G.nodes[n]["label"] is not None]
+                                             ~~~~~~~~~~^^^^^^^^^
+KeyError: 'label'
