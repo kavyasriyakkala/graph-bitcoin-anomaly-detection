@@ -2,7 +2,7 @@
 
 A comprehensive analysis applying classical graph theory and machine learning to detect suspicious patterns in the Elliptic Bitcoin dataset. This project demonstrates network analysis, community detection, and risk propagation modeling.
 
-**Status**: ✅ Complete | **Cost**: $0 | **Runtime**: ~5 minutes (CPU)
+**Status**: Complete | **Cost**: $0 | **Runtime**: ~5 minutes (CPU)
 
 ## Overview
 
@@ -22,7 +22,7 @@ This is a standard benchmark for AML (anti-money laundering) research.
 
 ## Key Findings
 
-### Community Detection ⭐ (Strongest Signal)
+### Community Detection (Strongest Signal)
 - **313 communities** detected via Louvain algorithm
 - **98.28% mean purity** - Communities are highly homogeneous
 - Only 3 illicit-heavy communities out of 313
@@ -41,8 +41,8 @@ Starting from illicit nodes, the illicit fraction by hop distance:
 - **Insight**: Illicit nodes don't occupy uniquely central positions; they're distributed across the network
 
 ### Model Performance
-- Graph analysis: ✅ Working (community detection, propagation)
-- Classical node classification models: ⚠️ Data compatibility issues with large node IDs
+- Graph analysis: Working (community detection, propagation)
+- Classical node classification models: Data compatibility issues with large node IDs
 
 ## Architecture
 
@@ -148,14 +148,14 @@ All API calls logged to `results/api_call_log.csv`
 ## Honest Assessment
 
 ### What Worked
-✅ Graph structure analysis  
-✅ Community detection with 98% purity  
-✅ Risk propagation modeling  
-✅ Cost tracking and reproducibility  
+Graph structure analysis  
+Community detection with 98% purity  
+Risk propagation modeling  
+Cost tracking and reproducibility  
 
 ### What Didn't Work
-⚠️ Node centrality as a risk indicator (mathematically no correlation)  
-⚠️ Node-classification models (tensor conversion issues with large node IDs)  
+Node centrality as a risk indicator (mathematically no correlation)  
+Node-classification models (tensor conversion issues with large node IDs)  
 
 ### Key Insight
 **Community-based detection >> individual node centrality** for Bitcoin anomaly detection. Illicit transactions form tight, homogeneous clusters, making community detection far more promising than node-level classification.
@@ -165,7 +165,3 @@ All API calls logged to `results/api_call_log.csv`
 1. Weber, M., et al. (2019). "Anti-Money Laundering in Bitcoin: Experimenting with Graph Convolutional Networks for Financial Forensics." *arXiv:1908.08941*
 2. Kipf, T. & Welling, M. (2017). "Semi-Supervised Classification with Graph Convolutional Networks." *ICLR 2017*
 3. Hamilton, W., et al. (2017). "Inductive Representation Learning on Large Graphs." *NeurIPS 2017*
-
-## License
-
-MIT
