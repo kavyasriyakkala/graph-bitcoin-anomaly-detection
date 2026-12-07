@@ -1,6 +1,8 @@
+import warnings
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+warnings.filterwarnings("ignore", message="Sparse invariant checks")
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import roc_auc_score, f1_score
 import numpy as np
@@ -16,9 +18,9 @@ class GCNConv(nn.Module):
         nn.init.zeros_(self.bias)
 
     def forward(self, x, adj):
-        # adj: normalized adjacency matrix
-        out = torch.matmul(adj, torch.matmul(x, self.weight)) + self.bias
-        return out
+        support = torch.matmul(x, self.weight)
+        out = torch.sparse.mm(adj, support) if adj.is_sparse else torch.matmul(adj, support)
+        return out + self.bias
 
 class Data:
     """Simple data container."""
@@ -65,43 +67,41 @@ class GCNModel(nn.Module):
         return x.squeeze()
 
 def build_pyg_data(G, classes_df):
-    """Build data object from NetworkX graph with normalized adjacency matrix."""
+    """Build data object from NetworkX graph with sparse normalized adjacency matrix."""
     print("\n=== Building Graph Data ===")
+    from scipy.sparse import csr_matrix, diags, eye
+    import scipy.sparse as sp
 
-    # Get node mapping
-    nodes = sorted([n for n in G.nodes() if G.nodes[n]["label"] is not None])
+    nodes = sorted([n for n in G.nodes() if G.nodes[n].get("label") is not None])
     node_to_idx = {n: i for i, n in enumerate(nodes)}
-
-    # Extract features and labels
-    features = []
-    labels = []
-    for node in nodes:
-        features.append(G.nodes[node]["features"])
-        labels.append(G.nodes[node]["label"])
-
-    features = torch.FloatTensor(np.array(features))
-    labels = torch.LongTensor(labels)
-
-    # Build adjacency matrix
     n_nodes = len(nodes)
-    adj = torch.zeros((n_nodes, n_nodes))
+
+    features = torch.FloatTensor(np.array([G.nodes[n]["features"] for n in nodes]))
+    labels = torch.LongTensor([G.nodes[n]["label"] for n in nodes])
+
+    # Build sparse adjacency (avoids ~8 GB dense matrix for 46k nodes)
+    rows, cols = [], []
     for u, v in G.edges():
         if u in node_to_idx and v in node_to_idx:
-            adj[node_to_idx[u], node_to_idx[v]] = 1.0
+            rows.append(node_to_idx[u])
+            cols.append(node_to_idx[v])
 
-    # Normalize adjacency matrix: A_norm = D^-0.5 * A * D^-0.5
-    degrees = adj.sum(dim=1, keepdim=True)
-    degrees[degrees == 0] = 1  # Avoid division by zero
-    d_inv_sqrt = torch.pow(degrees, -0.5)
-    d_inv_sqrt[d_inv_sqrt == float('inf')] = 0
-    adj_norm = d_inv_sqrt * adj * d_inv_sqrt
+    adj = csr_matrix((np.ones(len(rows), dtype=np.float32), (rows, cols)), shape=(n_nodes, n_nodes))
+    adj = adj + eye(n_nodes, format="csr")  # self-loops
 
-    # Add identity for self-loops
-    adj_norm = adj_norm + torch.eye(n_nodes)
+    # Normalize: D^-0.5 * A * D^-0.5
+    degrees = np.array(adj.sum(axis=1)).flatten()
+    d_inv_sqrt = np.where(degrees > 0, np.power(degrees, -0.5), 0.0)
+    D = diags(d_inv_sqrt)
+    adj_norm = (D @ adj @ D).tocoo()
+
+    indices = torch.LongTensor(np.vstack([adj_norm.row, adj_norm.col]))
+    values_t = torch.FloatTensor(adj_norm.data.astype(np.float32))
+    adj_torch = torch.sparse_coo_tensor(indices, values_t, (n_nodes, n_nodes)).coalesce()
 
     data = Data(x=features, edge_index=torch.LongTensor([[0, 0]]), y=labels)
-    data.adj = adj_norm
-    print(f"✓ Data: {data.num_nodes} nodes, {data.num_features} features")
+    data.adj = adj_torch
+    print(f"✓ Data: {n_nodes} nodes, {features.shape[1]} features, {len(rows)} edges (sparse adj)")
 
     return data, node_to_idx
 
@@ -115,7 +115,11 @@ def train_gnn(model, data, epochs=50, lr=0.01, device='cpu'):
     data.adj = data.adj.to(device)
 
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
-    criterion = nn.BCEWithLogitsLoss()
+    # Weight loss for class imbalance (~10:1 licit:illicit)
+    n_illicit = (data.y == 1).sum().item()
+    n_licit = (data.y == 0).sum().item()
+    pos_weight = torch.tensor([n_licit / max(n_illicit, 1)]).to(device)
+    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
 
     train_idx, val_idx = train_test_split(
         np.arange(data.num_nodes),

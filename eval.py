@@ -39,7 +39,7 @@ def run_full_evaluation():
     print("="*70)
 
     # 1. Load Data
-    print("\n[1/5] Loading Data...")
+    print("\n[1/7] Loading Data...")
     try:
         data_dir = download_elliptic_dataset()
         classes_df, features_df, edges_df = load_elliptic_data(data_dir)
@@ -48,7 +48,7 @@ def run_full_evaluation():
         return metrics
 
     # 2. Build Graph
-    print("\n[2/5] Building Graph...")
+    print("\n[2/7] Building Graph...")
     G_full = build_networkx_graph(classes_df, features_df, edges_df, include_unlabeled=True)
     G_labeled = get_labeled_subgraph(G_full)
 
@@ -58,7 +58,7 @@ def run_full_evaluation():
     metrics["graph_labeled_edges"] = G_labeled.number_of_edges()
 
     # 3. Classical Graph Analysis
-    print("\n[3/5] Classical Graph Analysis...")
+    print("\n[3/7] Classical Graph Analysis...")
     centrality = compute_centrality_measures(G_labeled)
     corr_results = analyze_centrality_correlation(G_labeled, centrality)
 
@@ -73,14 +73,44 @@ def run_full_evaluation():
     metrics["best_centrality_correlation"] = best_centrality[1]["correlation"]
 
     # 4. Community Detection
-    print("\n[4/5] Community Detection...")
+    print("\n[4/7] Community Detection...")
     communities, purity, comm_stats = community_detection_louvain(G_labeled)
     metrics["community_purity"] = purity
     metrics["num_communities"] = len(comm_stats)
 
     # 5. BFS Propagation
-    print("\n[5/5] BFS Propagation Analysis...")
+    print("\n[5/7] BFS Propagation Analysis...")
     prop_df, prop_summary = bfs_risk_propagation(G_labeled)
+
+    # 6. XGBoost Baseline
+    print("\n[6/7] XGBoost Baseline...")
+    try:
+        from baseline_model import train_baseline_xgboost, evaluate_baseline
+        xgb_model, X_train, X_val, y_train, y_val = train_baseline_xgboost(G_labeled, classes_df)
+        xgb_results = evaluate_baseline(xgb_model, X_val, y_val)
+        metrics["baseline_auc"] = xgb_results["auc"]
+        metrics["baseline_f1"] = xgb_results["f1"]
+        print(f"✓ XGBoost AUC={xgb_results['auc']:.4f}, F1={xgb_results['f1']:.4f}")
+    except Exception as e:
+        print(f"⚠ XGBoost failed: {e}")
+        metrics["baseline_auc"] = None
+        metrics["baseline_f1"] = None
+
+    # 7. GNN
+    print("\n[7/7] GNN Training (GCN, ~2-5 min on CPU)...")
+    try:
+        from gnn_model import build_pyg_data, GCNModel, train_gnn, evaluate_gnn
+        gnn_data, node_to_idx = build_pyg_data(G_labeled, classes_df)
+        gnn_model = GCNModel(gnn_data.num_features, hidden_channels=64, num_layers=2, dropout=0.5)
+        gnn_model, train_idx, val_idx = train_gnn(gnn_model, gnn_data, epochs=50, lr=0.01, device="cpu")
+        gnn_results = evaluate_gnn(gnn_model, gnn_data, train_idx, val_idx, device="cpu")
+        metrics["gnn_auc"] = gnn_results["auc"]
+        metrics["gnn_f1"] = gnn_results["f1"]
+        print(f"✓ GNN AUC={gnn_results['auc']:.4f}, F1={gnn_results['f1']:.4f}")
+    except Exception as e:
+        print(f"⚠ GNN failed: {e}")
+        metrics["gnn_auc"] = None
+        metrics["gnn_f1"] = None
 
     # Results Summary
     print("\n" + "="*70)
@@ -97,6 +127,12 @@ def run_full_evaluation():
     print("\nCommunity Detection:")
     print(f"  Detected communities: {metrics['num_communities']}")
     print(f"  Mean purity: {metrics['community_purity']:.4f}")
+
+    print("\nModel Comparison:")
+    if metrics.get("baseline_auc") is not None:
+        print(f"  XGBoost (features only):  AUC={metrics['baseline_auc']:.4f}  F1={metrics['baseline_f1']:.4f}")
+    if metrics.get("gnn_auc") is not None:
+        print(f"  GCN (graph + features):   AUC={metrics['gnn_auc']:.4f}  F1={metrics['gnn_f1']:.4f}")
 
     # Create Visualizations
     print("\n" + "="*70)

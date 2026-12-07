@@ -143,7 +143,7 @@ def build_networkx_graph(classes_df, features_df, edges_df, include_unlabeled=Tr
 
 def get_labeled_subgraph(G):
     """Extract subgraph with only labeled nodes."""
-    labeled_nodes = [n for n in G.nodes() if G.nodes[n]["label"] is not None]
+    labeled_nodes = [n for n in G.nodes() if G.nodes[n].get("label") is not None]
     return G.subgraph(labeled_nodes).copy()
 
 if __name__ == "__main__":

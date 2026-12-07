@@ -51,9 +51,14 @@ def analyze_centrality_correlation(G, centrality_measures):
         labels = np.array(labels)
         values = np.array(values)
 
-        # Correlation test
-        corr, p_value = stats.pointbiserialr(labels, values)
+        # Correlation test — pointbiserialr returns NaN if std(values)~0 (very sparse centrality)
         auc = roc_auc_from_ranks(labels, values)
+        if np.std(values) < 1e-12:
+            corr, p_value = 0.0, 1.0
+        else:
+            corr, p_value = stats.pointbiserialr(labels, values)
+            if np.isnan(corr):
+                corr, p_value = 0.0, 1.0
 
         results[cent_name] = {
             "correlation": corr,
@@ -64,8 +69,8 @@ def analyze_centrality_correlation(G, centrality_measures):
         }
 
         print(f"{cent_name:12} | corr={corr:7.4f} p={p_value:.2e} AUC={auc:.4f}")
-        print(f"  illicit_mean={results[cent_name]['illicit_mean']:.4f}, "
-              f"licit_mean={results[cent_name]['licit_mean']:.4f}")
+        print(f"  illicit_mean={results[cent_name]['illicit_mean']:.6f}, "
+              f"licit_mean={results[cent_name]['licit_mean']:.6f}")
 
     return results
 
