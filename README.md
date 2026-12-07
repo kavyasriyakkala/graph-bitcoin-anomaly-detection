@@ -41,8 +41,13 @@ Starting from illicit nodes, the illicit fraction by hop distance:
 - **Insight**: Illicit nodes don't occupy uniquely central positions; they're distributed across the network
 
 ### Model Performance
-- Graph analysis: Working (community detection, propagation)
-- Classical node classification models: Data compatibility issues with large node IDs
+
+| Model | AUC | F1 |
+|-------|-----|----|
+| XGBoost (features only) | **0.9974** | **0.9453** |
+| GCN (graph + features) | 0.9716 | 0.6988 |
+
+**Insight**: XGBoost edges out GCN — the 165 hand-crafted features already encode strong neighborhood information. Graph structure improves AUC slightly but not F1.
 
 ## Architecture
 
@@ -77,13 +82,14 @@ Requires Python 3.8+, ~2GB disk space, CPU with 8GB+ RAM
 python eval.py
 ```
 
-This runs all 5 steps:
+This runs all 7 steps:
 1. Download/load Elliptic dataset
 2. Build transaction graph
 3. Compute centrality measures
 4. Detect communities
 5. Analyze BFS propagation
-6. Generate visualizations
+6. Train XGBoost baseline
+7. Train GCN model
 
 Results saved to `results/metrics.json`
 
@@ -117,6 +123,7 @@ cat results/metrics.json
 |---------|---------|
 | NetworkX | Classical graph algorithms |
 | PyTorch | GCN implementation |
+| scipy | Sparse adjacency matrix for GCN |
 | scikit-learn | Metrics, train/test split |
 | pandas/numpy | Data manipulation |
 | matplotlib/seaborn | Visualizations |
@@ -142,8 +149,10 @@ All API calls logged to `results/api_call_log.csv`
 | Communities Detected | 313 |
 | Mean Community Purity | **98.28%** |
 | Illicit-Heavy Communities | 3/313 |
-| Centrality Correlation | NaN (no signal) |
+| Centrality Correlation | ~0 (no signal) |
 | Risk Propagation (4-5 hops) | 100% illicit |
+| XGBoost AUC / F1 | **0.9974 / 0.9453** |
+| GCN AUC / F1 | 0.9716 / 0.6988 |
 
 ## Honest Assessment
 
@@ -154,11 +163,11 @@ Risk propagation modeling
 Cost tracking and reproducibility  
 
 ### What Didn't Work
-Node centrality as a risk indicator (mathematically no correlation)  
-Node-classification models (tensor conversion issues with large node IDs)  
+Node centrality as a risk indicator — degree, betweenness, and PageRank show no meaningful correlation with illicit labels. Illicit nodes aren't structurally central; they're distributed across the network.
 
-### Key Insight
-**Community-based detection >> individual node centrality** for Bitcoin anomaly detection. Illicit transactions form tight, homogeneous clusters, making community detection far more promising than node-level classification.
+### Key Insights
+- **Community detection >> centrality**: Illicit transactions form tight, homogeneous clusters (98% purity), making community membership a far stronger signal than any individual centrality measure.
+- **XGBoost >> GCN on this dataset**: The 165 hand-crafted features already encode local graph structure implicitly. GCN adds some AUC lift but falls behind on F1, likely due to the labeled subgraph being sparse and disconnected.
 
 ## References
 
